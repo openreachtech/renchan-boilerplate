@@ -44,7 +44,7 @@
     "@openreachtech/mentsu-logger": "^2.0.3",
     "@openreachtech/mentsu-rootpath": "^1.1.3",
     "@openreachtech/mentsu-value-inspector": "^1.1.1",
-    "@openreachtech/renchan": "^2.13.1",
+    "@openreachtech/renchan": "^2.14.0",
     "@openreachtech/renchan-env": "^1.1.0",
     "@openreachtech/renchan-sequelize": "^2.3.0",
     "@steweucen/fertile-forest-sequelize": "^0.1.3",
