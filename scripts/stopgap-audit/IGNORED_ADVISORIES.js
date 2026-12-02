@@ -147,6 +147,14 @@ const IGNORED_ADVISORIES = [
     removeWhen: 'npm audit on this lockfile no longer reports GHSA-7c32-79xj-j3jp, after node-gyp and sqlite3 move to a release that works with tar >=8.0.2',
     patchedOnlyIn: 'tar 8.0.2, a new major that node-gyp and sqlite3 do not support: node-gyp 13.1.0 and sqlite3 6.0.1, their latest releases, still depend on tar ^7',
   },
+  {
+    id: 'GHSA-72fp-85cc-g945',
+    package: 'tar',
+    path: 'sqlite3 > node-gyp > tar | sqlite3 > tar',
+    reason: 'No patched release in tar 7.x: the advisory covers tar >=7.5.22 <8.0.0, and 7.5.24 is the latest 7.x release. The flaw is node-tar crashes the process with an uncaught exception on a 4-byte zstd magic header when the Node runtime lacks native zstd. Only tar 8.0.0 breaks node-gyp: lib/install.js passes tar.extract() without a file option to pipeline() as a stream, which tar 8.0.5 refuses with "extract needs input or file" (checked by running npm rebuild sqlite3 --build-from-source with tar 8.0.5, which fails where tar 7.5.22 succeeds). tar is reached through sqlite3, a devDependency that is not shipped, either directly or through its optional node-gyp, and sqlite3 itself does not call tar. node-gyp calls tar.extract() only when sqlite3 is built from source, on the Node headers tarball downloaded from nodejs.org and checked against SHASUMS256.txt, or on a file given with --tarball, so no archive comes from outside.',
+    removeWhen: 'npm audit on this lockfile no longer reports GHSA-72fp-85cc-g945, after node-gyp and sqlite3 move to a release that works with tar >=8.0.0',
+    patchedOnlyIn: 'tar 8.0.0, a new major that node-gyp and sqlite3 do not support: node-gyp 13.1.0 and sqlite3 6.0.1, their latest releases, still depend on tar ^7',
+  },
 ]
 
 export default IGNORED_ADVISORIES
