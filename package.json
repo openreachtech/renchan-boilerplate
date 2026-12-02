@@ -58,7 +58,7 @@
     "graphql-upload": "^17.1.0",
     "graphql-ws": "^5.16.2",
     "ioredis": "^5.11.1",
-    "mariadb": "^3.5.4",
+    "mariadb": "^3.5.5",
     "sequelize": "^6.37.8",
     "ws": "^8.22.0"
   },
