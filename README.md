@@ -208,6 +208,8 @@ const credentialPair = savingResult.credentialPair
 
 No write throws at its caller. Each opens its own transaction and reports the outcome as a result object — `#hasError()` on failure, the payload on success — so a throw inside rolls the transaction back and arrives as `#error`. Naming the error is left to the resolver.
 
+A rotation whose row another request spent or revoked after it was read reports `#hasRotationConflict()` as well, so a resolver can answer that lost race apart from a database failure.
+
 `sequelize/models/` ships empty, so the two models are the application's own.
 
 ## How the session tokens work

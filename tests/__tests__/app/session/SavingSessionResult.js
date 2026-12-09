@@ -1,6 +1,7 @@
 import SavingSessionResult from '../../../../app/session/SavingSessionResult.js'
 
 import BaseSessionResult from '../../../../app/session/BaseSessionResult.js'
+import RotationConflictError from '../../../../app/session/RotationConflictError.js'
 
 describe('SavingSessionResult', () => {
   describe('super class', () => {
@@ -90,6 +91,53 @@ describe('SavingSessionResult', () => {
 
         expect(received)
           .toBe(tally) // same reference
+      })
+    })
+  })
+})
+
+describe('SavingSessionResult', () => {
+  describe('#hasRotationConflict()', () => {
+    describe('should be true for a rotation that spent nothing', () => {
+      const cases = [
+        {
+          input: {
+            error: RotationConflictError.create(),
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error.message', ({ input }) => {
+        const result = SavingSessionResult.create(input)
+
+        const received = result.hasRotationConflict()
+
+        expect(received)
+          .toBe(true)
+      })
+    })
+
+    describe('should be false for any other outcome', () => {
+      const cases = [
+        {
+          input: {
+            error: new Error('saving-session-error-05'),
+          },
+        },
+        {
+          input: {
+            error: null,
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error', ({ input }) => {
+        const result = SavingSessionResult.create(input)
+
+        const received = result.hasRotationConflict()
+
+        expect(received)
+          .toBe(false)
       })
     })
   })

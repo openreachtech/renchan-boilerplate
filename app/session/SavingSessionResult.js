@@ -1,4 +1,5 @@
 import BaseSessionResult from './BaseSessionResult.js'
+import RotationConflictError from './RotationConflictError.js'
 
 /**
  * The outcome of saving or rotating a session. The payload stays domain-free as `response` on the
@@ -15,6 +16,15 @@ export default class SavingSessionResult extends BaseSessionResult {
    */
   get credentialPair () {
     return this.response
+  }
+
+  /**
+   * Check whether a rotation spent nothing, because the row stopped being live after it was read.
+   *
+   * @returns {boolean} - True when the caught error is a `RotationConflictError`.
+   */
+  hasRotationConflict () {
+    return this.error instanceof RotationConflictError
   }
 }
 
