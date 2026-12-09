@@ -14,6 +14,7 @@ function testWithEmpty () {
   blockTitle 'test with master seeds only.'
 
   jestCommand "$@" tests/empty/__tests__/
+  jestCommand "$@" tests/empty/_live/
   jestCommand --detectOpenHandles tests/empty/_orders/
 }
 
@@ -21,6 +22,7 @@ function testWithSeeded () {
   blockTitle 'test with master and development seeds.'
 
   jestCommand "$@" tests/__tests__/
+  jestCommand "$@" tests/_live/
   jestCommand --detectOpenHandles tests/_orders/
 }
 

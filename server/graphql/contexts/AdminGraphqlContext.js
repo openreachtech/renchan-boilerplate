@@ -15,25 +15,35 @@ export default class AdminGraphqlContext extends BaseAppGraphqlContext {
    * @param {{
    *   expressRequest: ExpressType.Request
    *   accessToken: string | null
+   *   requestedAt: Date
    * }} params
    * @returns {Promise<renchan.UserEntity | null>} - User entity.
    * @example
    * ```js
-   * static async findUser ({ expressRequest, accessToken }) {
-   *   const entity = AdminAccessToken.findOne({
-   *     where: {
-   *       accessToken,
-   *     },
-   *     include: [
-   *        Admin,
-   *     ],
-   *   })
+   * import {
+   *   Op,
+   * } from 'sequelize'
    *
-   *   if (!entity) {
+   * static async findUser ({ expressRequest, accessToken, requestedAt }) {
+   *   if (!accessToken) {
    *     return null
    *   }
    *
-   *   return entity
+   *   const accessTokenEntity = await AdminAccessToken.findOne({
+   *     where: {
+   *       accessToken,
+   *       expiredAt: {
+   *         [Op.gt]: requestedAt,
+   *       },
+   *     },
+   *     include: [
+   *       Admin,
+   *     ],
+   *   })
+   *
+   *   return accessTokenEntity
+   *     ?.Admin
+   *     ?? null
    * }
    * ```
    */
