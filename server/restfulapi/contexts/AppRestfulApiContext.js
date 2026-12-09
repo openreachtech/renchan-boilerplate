@@ -14,25 +14,31 @@ export default class AppRestfulApiContext extends BaseRestfulApiContext {
    * @param {{
    *   expressRequest: ExpressType.Request
    *   accessToken: string | null
+   *   requestedAt: Date
    * }} params
    * @returns {Promise<renchan.UserEntity | null>} - User entity.
    * @example
    * ```js
-   * static async findUser ({ expressRequest, accessToken }) {
-   *   const entity = CustomerAccessToken.findOne({
-   *     where: {
-   *       accessToken,
-   *     },
-   *     include: [
-   *        Customer,
-   *     ],
-   *   })
-   *
-   *   if (!entity) {
+   * static async findUser ({ expressRequest, accessToken, requestedAt }) {
+   *   if (!accessToken) {
    *     return null
    *   }
    *
-   *   return entity
+   *   const accessTokenEntity = await CustomerAccessToken.findOne({
+   *     where: {
+   *       accessToken,
+   *       expiredAt: {
+   *         [Op.gt]: requestedAt,
+   *       },
+   *     },
+   *     include: [
+   *       Customer,
+   *     ],
+   *   })
+   *
+   *   return accessTokenEntity
+   *     ?.Customer
+   *     ?? null
    * }
    * ```
    */
