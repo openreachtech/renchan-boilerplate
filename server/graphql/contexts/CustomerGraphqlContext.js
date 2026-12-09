@@ -17,21 +17,26 @@ export default class CustomerGraphqlContext extends BaseAppGraphqlContext {
    * @returns {Promise<renchan.UserEntity | null>} - User entity.
    * @example
    * ```js
-   * static async findUser ({ expressRequest, accessToken }) {
-   *   const entity = CustomerAccessToken.findOne({
-   *     where: {
-   *       accessToken,
-   *     },
-   *     include: [
-   *        Customer,
-   *     ],
-   *   })
-   *
-   *   if (!entity) {
+   * static async findUser ({ expressRequest, accessToken, requestedAt }) {
+   *   if (!accessToken) {
    *     return null
    *   }
    *
-   *   return entity
+   *   const accessTokenEntity = await CustomerAccessToken.findOne({
+   *     where: {
+   *       accessToken,
+   *       expiredAt: {
+   *         [Op.gt]: requestedAt,
+   *       },
+   *     },
+   *     include: [
+   *       Customer,
+   *     ],
+   *   })
+   *
+   *   return accessTokenEntity
+   *     ?.Customer
+   *     ?? null
    * }
    * ```
    */
