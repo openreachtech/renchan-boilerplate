@@ -1,6 +1,7 @@
 import SessionCredentialGenerator from './SessionCredentialGenerator.js'
 import SavingSessionResult from './SavingSessionResult.js'
 import RevokingSessionResult from './RevokingSessionResult.js'
+import RotationConflictError from './RotationConflictError.js'
 
 /**
  * The single window for a session's data — every find / save / update / delete across the tables a
@@ -388,7 +389,7 @@ export default class SessionClerk {
 
       if (updatedCount === 0) {
         return this.Ctor.createSavingSessionResult({
-          error: new Error('The refresh token was already spent'),
+          error: RotationConflictError.create(),
         })
       }
 
