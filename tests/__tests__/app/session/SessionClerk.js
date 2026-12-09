@@ -224,6 +224,8 @@ describe('SessionClerk', () => {
 
         expect(result.hasError())
           .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(true)
         expect(refreshTokenRows[0].usedAt)
           .toBeNull()
         expect(refreshTokenRows)
@@ -272,10 +274,62 @@ describe('SessionClerk', () => {
 
         expect(result.hasError())
           .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(true)
         expect(refreshTokenRows[0].usedAt)
           .toBe(input.spentAt)
         expect(refreshTokenRows)
           .toHaveLength(1)
+        expect(accessTokenRows)
+          .toHaveLength(0)
+      })
+    })
+
+    describe('should report a database failure as no conflict', () => {
+      const cases = [
+        {
+          input: {
+            sessionKey: 'session-key-31',
+            message: 'database-failure-01',
+            now: new Date('2026-12-09T01:00:00.000Z'),
+          },
+        },
+        {
+          input: {
+            sessionKey: 'session-key-32',
+            message: 'database-failure-02',
+            now: new Date('2026-12-09T02:00:00.000Z'),
+          },
+        },
+      ]
+
+      test.each(cases)('message: $input.message', async ({ input }) => {
+        const {
+          sessionClerk,
+          refreshTokenRows,
+          accessTokenRows,
+          liveRow,
+        } = setUpSession(input)
+
+        sessionClerk.RefreshTokenModel.update = async () => {
+          throw new Error(input.message)
+        }
+
+        const result = await sessionClerk.rotateSession({
+          refreshTokenEntity: {
+            ...liveRow,
+          },
+          now: input.now,
+        })
+
+        expect(result.hasError())
+          .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(false)
+        expect(result.extractErrorMessage())
+          .toBe(input.message)
+        expect(refreshTokenRows[0].usedAt)
+          .toBeNull()
         expect(accessTokenRows)
           .toHaveLength(0)
       })
