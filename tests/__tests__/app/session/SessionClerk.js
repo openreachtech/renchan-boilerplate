@@ -334,5 +334,69 @@ describe('SessionClerk', () => {
           .toHaveLength(0)
       })
     })
+
+    describe('should reject the transaction when saving the next pair fails, so the spend rolls back', () => {
+      const cases = [
+        {
+          input: {
+            sessionKey: 'session-key-41',
+            message: 'refresh-token-save-failure-01',
+            now: new Date('2026-12-09T01:00:00.000Z'),
+          },
+        },
+        {
+          input: {
+            sessionKey: 'session-key-42',
+            message: 'refresh-token-save-failure-02',
+            now: new Date('2026-12-09T02:00:00.000Z'),
+          },
+        },
+      ]
+
+      test.each(cases)('message: $input.message', async ({ input }) => {
+        const {
+          sessionClerk,
+          liveRow,
+        } = setUpSession(input)
+
+        const transactionOutcomes = []
+
+        sessionClerk.AccessTokenModel.beginTransaction = async transactionCallback => {
+          try {
+            const value = await transactionCallback({})
+
+            transactionOutcomes.push('commit')
+
+            return value
+          } catch (error) {
+            transactionOutcomes.push('rollback')
+
+            throw error
+          }
+        }
+
+        sessionClerk.RefreshTokenModel.buildWithGeneratedAttributes = () => ({
+          save: async () => {
+            throw new Error(input.message)
+          },
+        })
+
+        const result = await sessionClerk.rotateSession({
+          refreshTokenEntity: {
+            ...liveRow,
+          },
+          now: input.now,
+        })
+
+        expect(result.hasError())
+          .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(false)
+        expect(result.extractErrorMessage())
+          .toBe(input.message)
+        expect(transactionOutcomes)
+          .toEqual(['rollback'])
+      })
+    })
   })
 })
