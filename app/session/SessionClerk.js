@@ -446,8 +446,8 @@ export default class SessionClerk {
 
   /**
    * Mark a refresh token spent, so presenting it again is detectable. Keyed on the unique token
-   * digest and guarded on `usedAt: null`, so it marks exactly the one still-unused row (re-spending
-   * updates nothing). Throwable; runs inside a caller-opened transaction.
+   * digest and guarded on `usedAt: null` and `revokedAt: null`, so a spent or revoked row updates
+   * nothing. Throwable; runs inside a caller-opened transaction.
    *
    * @param {{
    *   tokenHash: string
@@ -469,6 +469,7 @@ export default class SessionClerk {
         where: {
           tokenHash,
           usedAt: null,
+          revokedAt: null,
         },
         transaction,
       }
