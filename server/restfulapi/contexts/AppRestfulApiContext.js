@@ -19,12 +19,16 @@ export default class AppRestfulApiContext extends BaseRestfulApiContext {
    * @returns {Promise<renchan.UserEntity | null>} - User entity.
    * @example
    * ```js
+   * import {
+   *   Op,
+   * } from 'sequelize'
+   *
    * static async findUser ({ expressRequest, accessToken, requestedAt }) {
    *   if (!accessToken) {
    *     return null
    *   }
    *
-   *   const accessTokenEntity = await CustomerAccessToken.findOne({
+   *   const accessTokenEntity = await ProviderAccessToken.findOne({
    *     where: {
    *       accessToken,
    *       expiredAt: {
@@ -32,12 +36,12 @@ export default class AppRestfulApiContext extends BaseRestfulApiContext {
    *       },
    *     },
    *     include: [
-   *       Customer,
+   *       Provider,
    *     ],
    *   })
    *
    *   return accessTokenEntity
-   *     ?.Customer
+   *     ?.Provider
    *     ?? null
    * }
    * ```
