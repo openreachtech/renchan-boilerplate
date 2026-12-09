@@ -20,6 +20,10 @@ export default class AdminGraphqlContext extends BaseAppGraphqlContext {
    * @returns {Promise<renchan.UserEntity | null>} - User entity.
    * @example
    * ```js
+   * import {
+   *   Op,
+   * } from 'sequelize'
+   *
    * static async findUser ({ expressRequest, accessToken, requestedAt }) {
    *   if (!accessToken) {
    *     return null
