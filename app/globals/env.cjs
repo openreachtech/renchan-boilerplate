@@ -20,6 +20,8 @@ module.exports = /** @type {*} */ (
  *   DATABASE_DIALECT: string
  *   DATABASE_HOST: string
  *   DATABASE_PORT: string
+ *   DATABASE_TLS: string
+ *   DATABASE_TLS_CA: string
  *   AUTH_REFRESH_TOKEN_TTL_DAYS: string
  *   AUTH_COOKIE_SECURE: string
  *   AUTH_COOKIE_SAME_SITE: string
