@@ -55,6 +55,7 @@ describe('AdminGraphqlServerEngine', () => {
         stubResolversPath: rootPath.to('server/graphql/resolvers/admin/stub/'),
         postWorkersPath: null,
         redisOptions: null,
+        maxDocumentDepth: 10,
       }
 
       const actual = AdminGraphqlServerEngine.config
