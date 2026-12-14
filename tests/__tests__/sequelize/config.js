@@ -37,17 +37,32 @@ describe('sequelize config', () => {
         {
           input: {
             entry: 'staging',
+            environmentHash: {
+              NODE_ENV: 'development',
+            },
           },
         },
         {
           input: {
             entry: 'production',
+            environmentHash: {
+              NODE_ENV: 'development',
+            },
           },
         },
       ]
 
-      test.each(cases)('entry: $input.entry', ({ input }) => {
-        expect(config)
+      test.each(cases)('entry: $input.entry', async ({ input }) => {
+        jest.replaceProperty(process, 'env', {
+          ...input.environmentHash,
+        })
+        jest.resetModules()
+
+        const {
+          default: isolatedConfig,
+        } = await import('../../../sequelize/config.cjs')
+
+        expect(isolatedConfig)
           .not
           .toHaveProperty([input.entry, 'dialectOptions'])
       })
