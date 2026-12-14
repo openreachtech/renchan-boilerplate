@@ -141,7 +141,7 @@ stub があることで、クエリの実装前でもフロントエンドはそ
 
 ### 環境変数
 
-環境変数は `@openreachtech/renchan-env` 経由で読みます。リポジトリルートの、`NODE_ENV` の名前が付いた dotenv ファイルを読み込むので、`NODE_ENV=development` なら development のものを読みます。`NODE_ENV=production` ではファイルを一切読まず、プロセスの環境変数だけが情報源になります。
+環境変数は `@openreachtech/renchan-env` 経由で読みます。リポジトリルートの、`NODE_ENV` の名前が付いた dotenv ファイルを読み込むので、`NODE_ENV=development` なら `.env.development` を読みます。`NODE_ENV=production` では `.env` を読み、このファイルが無いとサーバーは起動時に止まります。そのため、すべての変数をプロセスの環境変数で渡す本番ホストにも `.env` ファイルを置きます。同じキーは、プロセスの環境変数がファイルより優先されます。
 
 | 変数 | 決めるもの | 既定値 |
 | :-- | :-- | :-- |
