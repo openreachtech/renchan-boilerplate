@@ -46,6 +46,8 @@ export default class AdminGraphqlServerEngine extends BaseAppGraphqlServerEngine
       //   host: 'localhost',
       //   port: 6379,
       // },
+
+      maxDocumentDepth: 10,
     }
   }
 
