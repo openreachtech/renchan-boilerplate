@@ -1,6 +1,7 @@
 'use strict'
 
 const env = require('../app/globals/env.cjs')
+const buildTlsOptionHash = require('./tools/buildTlsOptionHash.cjs')
 
 module.exports = {
   development: {
@@ -31,6 +32,10 @@ module.exports = {
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
     logging: false,
+
+    ...buildTlsOptionHash({
+      env,
+    }),
   },
   production: {
     database: env.DATABASE_NAME,
@@ -41,5 +46,9 @@ module.exports = {
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
     logging: false,
+
+    ...buildTlsOptionHash({
+      env,
+    }),
   },
 }
