@@ -46,16 +46,16 @@ export default class BodyParserRefusalExpressMiddleware extends BaseExpressMiddl
   isBodyParserRefusal ({
     error,
   }) {
-    if (typeof error?.type !== 'string') {
+    if (!Number.isInteger(error?.status)) {
       return false
     }
 
-    if (!Number.isInteger(error.status)) {
+    if (error.status < 400 || error.status >= 500) {
       return false
     }
 
-    return error.status >= 400
-      && error.status < 500
+    return typeof error.type === 'string'
+      || error.expose === true
   }
 
   /**
