@@ -1,3 +1,15 @@
+import {
+  once,
+} from 'node:events'
+
+import express from 'express'
+
+import {
+  buildSchema,
+  parse,
+  validate,
+} from 'graphql'
+
 import Env from '@openreachtech/renchan-env'
 
 import {
@@ -49,6 +61,7 @@ describe('CustomerGraphqlServerEngine', () => {
         stubResolversPath: rootPath.to('server/graphql/resolvers/customer/stub/'),
         postWorkersPath: null,
         redisOptions: null,
+        maxDocumentDepth: 10,
       }
 
       const actual = CustomerGraphqlServerEngine.config
@@ -300,7 +313,7 @@ describe('CustomerGraphqlServerEngine', () => {
 describe('CustomerGraphqlServerEngine', () => {
   describe('#collectMiddleware()', () => {
     describe('to mount the upload middleware', () => {
-      test('should be five middleware', () => {
+      test('should be six middleware', () => {
         const engine = new CustomerGraphqlServerEngine({
           config: CustomerGraphqlServerEngine.config,
           share: CustomerGraphqlShare.create({
@@ -315,6 +328,7 @@ describe('CustomerGraphqlServerEngine', () => {
         })
 
         const expected = [
+          expect.any(Function),
           expect.any(Function),
           expect.any(Function),
           expect.any(Function),
@@ -466,6 +480,193 @@ describe('CustomerGraphqlServerEngine', () => {
 })
 
 describe('CustomerGraphqlServerEngine', () => {
+  describe('#collectMiddleware()', () => {
+    describe('to answer an unreadable body with its status and a fixed body', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+          expected: {
+            status: 400,
+            body: '{"message":"Bad Request"}',
+          },
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+          expected: {
+            status: 400,
+            body: '{"message":"Bad Request"}',
+          },
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(response)
+          .toHaveProperty('status', expected.status)
+        expect(received)
+          .toBe(expected.body)
+      })
+    })
+
+    describe('to answer an unreadable body with none of it', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+          expected: 'alpha-0001',
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+          expected: 'beta-0002',
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(received)
+          .not
+          .toContain(expected)
+      })
+    })
+
+    describe('to log nothing of an unreadable body', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+
+        const errorSpy = jest.spyOn(console, 'error')
+        const logSpy = jest.spyOn(console, 'log')
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+
+        await response.text()
+
+        server.close()
+
+        expect(errorSpy)
+          .not
+          .toHaveBeenCalled()
+        expect(logSpy)
+          .not
+          .toHaveBeenCalled()
+      })
+    })
+  })
+})
+
+describe('CustomerGraphqlServerEngine', () => {
   describe('#composeExpressMiddleware()', () => {
     describe('should compose the middleware of .get:ExpressMiddleware', () => {
       const cases = [
@@ -501,6 +702,149 @@ describe('CustomerGraphqlServerEngine', () => {
           .toEqual([
             expect.any(Function),
           ])
+      })
+    })
+  })
+})
+
+describe('CustomerGraphqlServerEngine', () => {
+  describe('#collectRequestValidators()', () => {
+    describe('to refuse a document the endpoint caps on production', () => {
+      const cases = [
+        {
+          input: {
+            document: '{ a01 { a02 { a03 { a04 { a05 { a06 { a07 { a08 { a09 { a10 { a11 } } } } } } } } } } }',
+          },
+          expected: '103.X000.003 {"depth":11,"maxDocumentDepth":10}',
+        },
+        {
+          input: {
+            document: '{ __type(name: "Query") { name } }',
+          },
+          expected: '103.X000.002 {"fieldName":"__type"}',
+        },
+      ]
+
+      test.each(cases)('document: $input.document', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                NODE_ENV: 'production',
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: CustomerGraphqlServerEngine.buildErrorHash(),
+        })
+
+        const [
+          documentTooDeepValidator,
+          introspectionAccessedValidator,
+        ] = await engine.collectRequestValidators()
+
+        const errors = validate(
+          buildSchema('type Query { healthCheck: String }'),
+          parse(input.document),
+          [
+            documentTooDeepValidator.defineValidationRule(),
+            introspectionAccessedValidator.defineValidationRule(),
+          ]
+        )
+
+        expect.each(errors)
+          .toHaveProperty.each([
+            [
+              'message',
+              expected,
+            ],
+          ])
+      })
+    })
+
+    describe('to accept a document at the cap on production', () => {
+      const cases = [
+        {
+          input: {
+            document: '{ a01 { a02 { a03 { a04 { a05 { a06 { a07 { a08 { a09 { a10 } } } } } } } } } }',
+          },
+        },
+        {
+          input: {
+            document: '{ healthCheck }',
+          },
+        },
+      ]
+
+      test.each(cases)('document: $input.document', async ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                NODE_ENV: 'production',
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: CustomerGraphqlServerEngine.buildErrorHash(),
+        })
+
+        const [
+          documentTooDeepValidator,
+          introspectionAccessedValidator,
+        ] = await engine.collectRequestValidators()
+
+        const errors = validate(
+          buildSchema('type Query { healthCheck: String }'),
+          parse(input.document),
+          [
+            documentTooDeepValidator.defineValidationRule(),
+            introspectionAccessedValidator.defineValidationRule(),
+          ]
+        )
+
+        expect(errors)
+          .toStrictEqual([])
+      })
+    })
+
+    describe('to collect no validator off production', () => {
+      const cases = [
+        {
+          input: {
+            NODE_ENV: 'development',
+          },
+        },
+        {
+          input: {
+            NODE_ENV: 'staging',
+          },
+        },
+      ]
+
+      test.each(cases)('NODE_ENV: $input.NODE_ENV', async ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                NODE_ENV: input.NODE_ENV,
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: CustomerGraphqlServerEngine.buildErrorHash(),
+        })
+
+        const received = await engine.collectRequestValidators()
+
+        expect(received)
+          .toStrictEqual([])
       })
     })
   })
