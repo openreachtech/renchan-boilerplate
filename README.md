@@ -148,10 +148,14 @@ Variables are read through `@openreachtech/renchan-env`, which loads the dotenv 
 | `AUTH_COOKIE_SECURE` | whether that cookie carries `Secure`; only the exact string `false` turns it off | on |
 | `CORS_CUSTOMER_ORIGINS`, `CORS_ADMIN_ORIGINS`, `CORS_RESTFUL_API_ORIGINS` | the origins a browser may call each engine from, comma-separated and matched exactly, so `*` matches nothing | none; `.env.development` allows `http://localhost:3000` |
 | `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_DIALECT`, `DATABASE_HOST`, `DATABASE_PORT` | the production connection in `sequelize/config.cjs` | — |
+| `DATABASE_TLS` | whether the `staging` and `production` connections use TLS; only the exact string `true` turns it on | off |
+| `DATABASE_TLS_CA` | the PEM of the certificate authority that TLS trusts in place of the system store | the system store |
 
 ### Database
 
 `sequelize/config.cjs` carries one entry per `NODE_ENV`: `development` on SQLite in `sequelize/storage/`, `live` on MariaDB, and `staging` and `production` built from the variables above.
+
+With `DATABASE_TLS=true`, `staging` and `production` connect over TLS and refuse a server whose certificate does not verify. Set `DATABASE_TLS_CA` when the database presents a certificate from a private authority. Every entry keeps `logging` off, because Sequelize would otherwise print each statement with its bound values.
 
 Development runs on a file, which is why `npm run db:refresh` can throw the database away and rebuild it in one step.
 
