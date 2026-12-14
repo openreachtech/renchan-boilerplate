@@ -46,6 +46,8 @@ export default class CustomerGraphqlServerEngine extends BaseAppGraphqlServerEng
       //   host: 'localhost',
       //   port: 6379,
       // },
+
+      maxDocumentDepth: 10,
     }
   }
 
