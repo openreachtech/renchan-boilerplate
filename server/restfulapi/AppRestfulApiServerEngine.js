@@ -7,6 +7,7 @@ import {
 import rootPath from '../../app/globals/root-path.js'
 
 import AppRestfulApiCorsExpressMiddleware from '../middleware/AppRestfulApiCorsExpressMiddleware.js'
+import BodyParserRefusalExpressMiddleware from '../middleware/BodyParserRefusalExpressMiddleware.js'
 
 import AppRestfulApiShare from './contexts/AppRestfulApiShare.js'
 import AppRestfulApiContext from './contexts/AppRestfulApiContext.js'
@@ -156,6 +157,11 @@ export default class AppRestfulApiServerEngine extends BaseRestfulApiServerEngin
         extended: true,
         verify: keepRawBody,
       }),
+
+      BodyParserRefusalExpressMiddleware.create({
+        engine: this,
+      })
+        .composeMiddleware(),
     ]
   }
 
