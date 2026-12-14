@@ -112,6 +112,7 @@ npm test -- --empty
 │   └── index.js            # the three servers and their ports
 ├── tests/                  # Jest tests
 └── types/                  # ambient type declarations
+    └── models/             # write the model types here, one file per model
 ```
 
 Three places are marked in the code as waiting for the application.
