@@ -13,6 +13,7 @@ import AUTH_CONSTANT_HASH from '../../app/constants/authConstants.js'
 import BaseAppGraphqlServerEngine from './BaseAppGraphqlServerEngine.js'
 
 import AdminCorsExpressMiddleware from '../middleware/AdminCorsExpressMiddleware.js'
+import BodyParserRefusalExpressMiddleware from '../middleware/BodyParserRefusalExpressMiddleware.js'
 
 import AdminGraphqlShare from './contexts/AdminGraphqlShare.js'
 import AdminGraphqlContext from './contexts/AdminGraphqlContext.js'
@@ -98,6 +99,11 @@ export default class AdminGraphqlServerEngine extends BaseAppGraphqlServerEngine
           req['rawBody'] = body.toString()
         },
       }),
+
+      BodyParserRefusalExpressMiddleware.create({
+        engine: this,
+      })
+        .composeMiddleware(),
     ]
   }
 
