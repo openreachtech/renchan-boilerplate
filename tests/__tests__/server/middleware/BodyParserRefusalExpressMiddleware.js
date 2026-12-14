@@ -417,6 +417,108 @@ describe('BodyParserRefusalExpressMiddleware', () => {
           .toBeFalsy()
       })
     })
+
+    describe('should be truthy for a client error exposed by a parser that sets no type', () => {
+      const cases = [
+        {
+          input: {
+            error: {
+              message: 'alpha-refusal',
+              status: 400,
+              expose: true,
+              code: 'Z_DATA_ERROR',
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'beta-refusal',
+              status: 413,
+              expose: true,
+            },
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error.message', ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const received = middleware.isBodyParserRefusal(input)
+
+        expect(received)
+          .toBeTruthy()
+      })
+    })
+
+    describe('should be falsy for an exposed error that is no client error, or a client error left unexposed', () => {
+      const cases = [
+        {
+          input: {
+            error: {
+              message: 'alpha-failure',
+              status: 400,
+              expose: false,
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'beta-failure',
+              status: 503,
+              expose: true,
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'gamma-failure',
+              status: 302,
+              expose: true,
+            },
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error.message', ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const received = middleware.isBodyParserRefusal(input)
+
+        expect(received)
+          .toBeFalsy()
+      })
+    })
   })
 })
 
