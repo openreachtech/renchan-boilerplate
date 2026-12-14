@@ -20,6 +20,7 @@ module.exports = {
 
     dialect: 'mariadb',
     port: '3306',
+    logging: false,
   },
   staging: {
     database: env.DATABASE_NAME,
@@ -29,6 +30,7 @@ module.exports = {
     dialect: env.DATABASE_DIALECT,
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
+    logging: false,
   },
   production: {
     database: env.DATABASE_NAME,
@@ -38,5 +40,6 @@ module.exports = {
     dialect: env.DATABASE_DIALECT,
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
+    logging: false,
   },
 }
