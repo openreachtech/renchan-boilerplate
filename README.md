@@ -140,7 +140,7 @@ A stub lets the frontend develop against a field before its query is implemented
 
 ### Environment variables
 
-Variables are read through `@openreachtech/renchan-env`, which loads the dotenv file named after `NODE_ENV` from the repository root — so `NODE_ENV=development` reads the development one. Under `NODE_ENV=production` no file is read at all, and the process environment is the only source.
+Variables are read through `@openreachtech/renchan-env`, which loads the dotenv file named after `NODE_ENV` from the repository root, so `NODE_ENV=development` reads `.env.development`. Under `NODE_ENV=production` it reads `.env`, and the server stops at start when that file is missing, so a production host keeps an `.env` file even when the process environment holds every variable. A variable in the process environment wins over the same key in the file.
 
 | variable | what it decides | default |
 | :-- | :-- | :-- |
