@@ -55,6 +55,7 @@ describe('CustomerGraphqlServerEngine', () => {
         stubResolversPath: rootPath.to('server/graphql/resolvers/customer/stub/'),
         postWorkersPath: null,
         redisOptions: null,
+        maxDocumentDepth: 10,
       }
 
       const actual = CustomerGraphqlServerEngine.config
