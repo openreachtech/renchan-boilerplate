@@ -1,6 +1,7 @@
 'use strict'
 
 const env = require('../app/globals/env.cjs')
+const buildTlsOptionHash = require('./tools/buildTlsOptionHash.cjs')
 
 module.exports = {
   development: {
@@ -20,6 +21,7 @@ module.exports = {
 
     dialect: 'mariadb',
     port: '3306',
+    logging: false,
   },
   staging: {
     database: env.DATABASE_NAME,
@@ -29,6 +31,11 @@ module.exports = {
     dialect: env.DATABASE_DIALECT,
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
+    logging: false,
+
+    ...buildTlsOptionHash({
+      env,
+    }),
   },
   production: {
     database: env.DATABASE_NAME,
@@ -38,5 +45,10 @@ module.exports = {
     dialect: env.DATABASE_DIALECT,
     host: env.DATABASE_HOST,
     port: env.DATABASE_PORT,
+    logging: false,
+
+    ...buildTlsOptionHash({
+      env,
+    }),
   },
 }
