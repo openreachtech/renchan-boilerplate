@@ -4,6 +4,8 @@ import {
 
 import express from 'express'
 
+import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs'
+
 import Env from '@openreachtech/renchan-env'
 
 import {
@@ -294,6 +296,417 @@ describe('BodyParserRefusalExpressMiddleware', () => {
           .toHaveBeenCalledWith(input.error)
       })
     })
+
+    describe('should answer a compressed body that does not inflate with 400 and a fixed body', () => {
+      const cases = [
+        {
+          input: {
+            encoding: 'gzip',
+            body: 'alpha-secret-0003 is not gzip',
+          },
+          expected: '{"message":"Bad Request"}',
+        },
+        {
+          input: {
+            encoding: 'deflate',
+            body: 'beta-secret-0004 is not deflate',
+          },
+          expected: '{"message":"Bad Request"}',
+        },
+      ]
+
+      test.each(cases)('encoding: $input.encoding', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const app = express()
+          .use(
+            express.json(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Encoding': input.encoding,
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(response)
+          .toHaveProperty('status', 400)
+        expect(received)
+          .toBe(expected)
+      })
+    })
+
+    describe('should answer a compressed body that does not inflate with none of what was sent', () => {
+      const cases = [
+        {
+          input: {
+            encoding: 'gzip',
+            body: 'alpha-secret-0003 is not gzip',
+          },
+          expected: 'alpha-secret-0003',
+        },
+        {
+          input: {
+            encoding: 'deflate',
+            body: 'beta-secret-0004 is not deflate',
+          },
+          expected: 'beta-secret-0004',
+        },
+      ]
+
+      test.each(cases)('encoding: $input.encoding', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const app = express()
+          .use(
+            express.json(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Encoding': input.encoding,
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(received)
+          .not
+          .toContain(expected)
+      })
+    })
+
+    describe('should log nothing of a compressed body that does not inflate', () => {
+      const cases = [
+        {
+          input: {
+            encoding: 'gzip',
+            body: 'alpha-secret-0003 is not gzip',
+          },
+        },
+        {
+          input: {
+            encoding: 'deflate',
+            body: 'beta-secret-0004 is not deflate',
+          },
+        },
+      ]
+
+      test.each(cases)('encoding: $input.encoding', async ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const errorSpy = jest.spyOn(console, 'error')
+        const logSpy = jest.spyOn(console, 'log')
+
+        const app = express()
+          .use(
+            express.json(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            'Content-Encoding': input.encoding,
+          },
+          body: input.body,
+        })
+
+        await response.text()
+
+        server.close()
+
+        expect(errorSpy)
+          .not
+          .toHaveBeenCalled()
+        expect(logSpy)
+          .not
+          .toHaveBeenCalled()
+      })
+    })
+
+    describe('should answer a multipart map the upload parser refuses with 400 and a fixed body', () => {
+      const cases = [
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"gamma-secret-0005": "variables.file"}',
+          },
+          expected: '{"message":"Bad Request"}',
+        },
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"delta-secret-0006": [1]}',
+          },
+          expected: '{"message":"Bad Request"}',
+        },
+      ]
+
+      test.each(cases)('map: $input.map', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const app = express()
+          .use(
+            graphqlUploadExpress(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const body = new FormData()
+
+        body.append('operations', input.operations)
+        body.append('map', input.map)
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(response)
+          .toHaveProperty('status', 400)
+        expect(received)
+          .toBe(expected)
+      })
+    })
+
+    describe('should answer a multipart map the upload parser refuses with none of what was sent', () => {
+      const cases = [
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"gamma-secret-0005": "variables.file"}',
+          },
+          expected: 'gamma-secret-0005',
+        },
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"delta-secret-0006": [1]}',
+          },
+          expected: 'delta-secret-0006',
+        },
+      ]
+
+      test.each(cases)('map: $input.map', async ({ input, expected }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const app = express()
+          .use(
+            graphqlUploadExpress(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const body = new FormData()
+
+        body.append('operations', input.operations)
+        body.append('map', input.map)
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(received)
+          .not
+          .toContain(expected)
+      })
+    })
+
+    describe('should log nothing of a multipart map the upload parser refuses', () => {
+      const cases = [
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"gamma-secret-0005": "variables.file"}',
+          },
+        },
+        {
+          input: {
+            operations: '{"query": "{ healthCheck }", "variables": {}}',
+            map: '{"delta-secret-0006": [1]}',
+          },
+        },
+      ]
+
+      test.each(cases)('map: $input.map', async ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const errorSpy = jest.spyOn(console, 'error')
+        const logSpy = jest.spyOn(console, 'log')
+
+        const app = express()
+          .use(
+            graphqlUploadExpress(),
+            middleware.composeMiddleware()
+          )
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const body = new FormData()
+
+        body.append('operations', input.operations)
+        body.append('map', input.map)
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          body,
+        })
+
+        await response.text()
+
+        server.close()
+
+        expect(errorSpy)
+          .not
+          .toHaveBeenCalled()
+        expect(logSpy)
+          .not
+          .toHaveBeenCalled()
+      })
+    })
   })
 })
 
@@ -395,6 +808,108 @@ describe('BodyParserRefusalExpressMiddleware', () => {
       ]
 
       test.each(cases)('error: $input.error', ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const received = middleware.isBodyParserRefusal(input)
+
+        expect(received)
+          .toBeFalsy()
+      })
+    })
+
+    describe('should be truthy for a client error exposed by a parser that sets no type', () => {
+      const cases = [
+        {
+          input: {
+            error: {
+              message: 'alpha-refusal',
+              status: 400,
+              expose: true,
+              code: 'Z_DATA_ERROR',
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'beta-refusal',
+              status: 413,
+              expose: true,
+            },
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error.message', ({ input }) => {
+        const engine = new CustomerGraphqlServerEngine({
+          config: CustomerGraphqlServerEngine.config,
+          share: CustomerGraphqlShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_CUSTOMER_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorHash: {},
+        })
+        const middleware = BodyParserRefusalExpressMiddleware.create({
+          engine,
+        })
+
+        const received = middleware.isBodyParserRefusal(input)
+
+        expect(received)
+          .toBeTruthy()
+      })
+    })
+
+    describe('should be falsy for an exposed error that is no client error, or a client error left unexposed', () => {
+      const cases = [
+        {
+          input: {
+            error: {
+              message: 'alpha-failure',
+              status: 400,
+              expose: false,
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'beta-failure',
+              status: 503,
+              expose: true,
+            },
+          },
+        },
+        {
+          input: {
+            error: {
+              message: 'gamma-failure',
+              status: 302,
+              expose: true,
+            },
+          },
+        },
+      ]
+
+      test.each(cases)('error: $input.error.message', ({ input }) => {
         const engine = new CustomerGraphqlServerEngine({
           config: CustomerGraphqlServerEngine.config,
           share: CustomerGraphqlShare.create({
