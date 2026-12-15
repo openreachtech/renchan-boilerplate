@@ -112,6 +112,7 @@ npm test -- --empty
 │   └── index.js            # 3 つのサーバーとそのポート
 ├── tests/                  # Jest のテスト
 └── types/                  # アンビエントな型宣言
+    └── models/             # モデルの型をここに書く（モデルごとに 1 ファイル）
 ```
 
 アプリケーションによる実装を待っている箇所が、コード中に 3 つ示されています。
@@ -140,7 +141,7 @@ stub があることで、クエリの実装前でもフロントエンドはそ
 
 ### 環境変数
 
-環境変数は `@openreachtech/renchan-env` 経由で読みます。リポジトリルートの、`NODE_ENV` の名前が付いた dotenv ファイルを読み込むので、`NODE_ENV=development` なら development のものを読みます。`NODE_ENV=production` ではファイルを一切読まず、プロセスの環境変数だけが情報源になります。
+環境変数は `@openreachtech/renchan-env` 経由で読みます。リポジトリルートの、`NODE_ENV` の名前が付いた dotenv ファイルを読み込むので、`NODE_ENV=development` なら `.env.development` を読みます。`NODE_ENV=production` では `.env` を読み、このファイルが無いとサーバーは起動時に止まります。そのため、すべての変数をプロセスの環境変数で渡す本番ホストにも `.env` ファイルを置きます。同じキーは、プロセスの環境変数がファイルより優先されます。
 
 | 変数 | 決めるもの | 既定値 |
 | :-- | :-- | :-- |
@@ -148,10 +149,14 @@ stub があることで、クエリの実装前でもフロントエンドはそ
 | `AUTH_COOKIE_SECURE` | その Cookie に `Secure` を付けるかどうか。文字列 `false` のときだけ外れる | 付ける |
 | `CORS_CUSTOMER_ORIGINS`, `CORS_ADMIN_ORIGINS`, `CORS_RESTFUL_API_ORIGINS` | ブラウザーから各エンジンを呼べるオリジン。カンマ区切りで完全一致のため、`*` はどれにも一致しない | なし。`.env.development` は `http://localhost:3000` を許可する |
 | `DATABASE_NAME`, `DATABASE_USERNAME`, `DATABASE_PASSWORD`, `DATABASE_DIALECT`, `DATABASE_HOST`, `DATABASE_PORT` | `sequelize/config.cjs` の production の接続設定 | — |
+| `DATABASE_TLS` | `staging` と `production` の接続で TLS を使うかどうか。文字列 `true` のときだけ使う | 使わない |
+| `DATABASE_TLS_CA` | TLS がシステムの信頼ストアの代わりに信頼する認証局の PEM | システムの信頼ストア |
 
 ### データベース
 
 `sequelize/config.cjs` は `NODE_ENV` ごとにエントリーを持ちます。`development` は `sequelize/storage/` 配下の SQLite、`live` は MariaDB、`staging` と `production` は上記の変数から組み立てます。
+
+`DATABASE_TLS=true` のとき、`staging` と `production` は TLS で接続し、証明書を検証できないサーバーには接続しません。データベースがプライベート認証局の証明書を提示する場合は `DATABASE_TLS_CA` を設定します。どのエントリーも `logging` を切っています。切らないと Sequelize がバインドした値ごとにすべての文を出力するためです。
 
 development はファイル 1 つで動くため、`npm run db:refresh` はデータベースを捨てて作り直すところまでを一息で行えます。
 
