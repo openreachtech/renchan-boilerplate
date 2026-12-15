@@ -1,3 +1,9 @@
+import {
+  once,
+} from 'node:events'
+
+import express from 'express'
+
 import Env from '@openreachtech/renchan-env'
 
 import AppRestfulApiServerEngine from '../../../../server/restfulapi/AppRestfulApiServerEngine.js'
@@ -33,7 +39,7 @@ describe('AppRestfulApiServerEngine', () => {
 describe('AppRestfulApiServerEngine', () => {
   describe('#collectMiddleware()', () => {
     describe('to mount the middleware', () => {
-      test('should be four middleware', () => {
+      test('should be five middleware', () => {
         const engine = new AppRestfulApiServerEngine({
           config: AppRestfulApiServerEngine.config,
           share: AppRestfulApiShare.create({
@@ -48,6 +54,7 @@ describe('AppRestfulApiServerEngine', () => {
         })
 
         const expected = [
+          expect.any(Function),
           expect.any(Function),
           expect.any(Function),
           expect.any(Function),
@@ -192,6 +199,193 @@ describe('AppRestfulApiServerEngine', () => {
           .toBeUndefined()
         expect(mockResponse.getHeader('Vary'))
           .toBe('Origin')
+      })
+    })
+  })
+})
+
+describe('AppRestfulApiServerEngine', () => {
+  describe('#collectMiddleware()', () => {
+    describe('to answer an unreadable body with its status and a fixed body', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+          expected: {
+            status: 400,
+            body: '{"message":"Bad Request"}',
+          },
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+          expected: {
+            status: 400,
+            body: '{"message":"Bad Request"}',
+          },
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input, expected }) => {
+        const engine = new AppRestfulApiServerEngine({
+          config: AppRestfulApiServerEngine.config,
+          share: AppRestfulApiShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_RESTFUL_API_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorResponseHash: {},
+        })
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(response)
+          .toHaveProperty('status', expected.status)
+        expect(received)
+          .toBe(expected.body)
+      })
+    })
+
+    describe('to answer an unreadable body with none of it', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+          expected: 'alpha-0001',
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+          expected: 'beta-0002',
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input, expected }) => {
+        const engine = new AppRestfulApiServerEngine({
+          config: AppRestfulApiServerEngine.config,
+          share: AppRestfulApiShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_RESTFUL_API_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorResponseHash: {},
+        })
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+        const received = await response.text()
+
+        server.close()
+
+        expect(received)
+          .not
+          .toContain(expected)
+      })
+    })
+
+    describe('to log nothing of an unreadable body', () => {
+      const cases = [
+        {
+          input: {
+            body: '{"pw": alpha-0001}',
+          },
+        },
+        {
+          input: {
+            body: '{"pw": "beta-0002"',
+          },
+        },
+      ]
+
+      test.each(cases)('body: $input.body', async ({ input }) => {
+        const engine = new AppRestfulApiServerEngine({
+          config: AppRestfulApiServerEngine.config,
+          share: AppRestfulApiShare.create({
+            env: new EnvironmentFacade({
+              environmentHash: {
+                CORS_RESTFUL_API_ORIGINS: null,
+              },
+            })
+              .generateFacade(),
+          }),
+          errorResponseHash: {},
+        })
+
+        const errorSpy = jest.spyOn(console, 'error')
+        const logSpy = jest.spyOn(console, 'log')
+
+        const app = express()
+          .use(...engine.collectMiddleware())
+        const server = app.listen(0, '127.0.0.1')
+
+        await once(server, 'listening')
+
+        const {
+          port,
+        } = /** @type {import('node:net').AddressInfo} */ (server.address())
+
+        const response = await fetch(`http://127.0.0.1:${port}/`, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: input.body,
+        })
+
+        await response.text()
+
+        server.close()
+
+        expect(errorSpy)
+          .not
+          .toHaveBeenCalled()
+        expect(logSpy)
+          .not
+          .toHaveBeenCalled()
       })
     })
   })
