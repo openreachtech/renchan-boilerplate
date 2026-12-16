@@ -395,6 +395,79 @@ describe('SessionClerk', () => {
       })
     })
 
+    describe('should reject the transaction when retiring the access tokens fails, so the spend rolls back', () => {
+      const cases = [
+        {
+          input: {
+            sessionKey: 'session-key-51',
+            message: 'access-token-destroy-failure-01',
+            now: new Date('2026-12-09T01:00:00.000Z'),
+          },
+        },
+        {
+          input: {
+            sessionKey: 'session-key-52',
+            message: 'access-token-destroy-failure-02',
+            now: new Date('2026-12-09T02:00:00.000Z'),
+          },
+        },
+      ]
+
+      test.each(cases)('message: $input.message', async ({ input }) => {
+        const {
+          sessionClerk,
+          refreshTokenRows,
+          accessTokenRows,
+          liveRow,
+          previousAccessTokenRow,
+          anotherSessionAccessTokenRow,
+        } = setUpSession(input)
+
+        const transactionOutcomes = []
+
+        sessionClerk.AccessTokenModel.beginTransaction = async transactionCallback => {
+          try {
+            const value = await transactionCallback({})
+
+            transactionOutcomes.push('commit')
+
+            return value
+          } catch (error) {
+            transactionOutcomes.push('rollback')
+
+            throw error
+          }
+        }
+
+        sessionClerk.AccessTokenModel.destroy = async () => {
+          throw new Error(input.message)
+        }
+
+        const result = await sessionClerk.rotateSession({
+          refreshTokenEntity: {
+            ...liveRow,
+          },
+          now: input.now,
+        })
+
+        expect(result.hasError())
+          .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(false)
+        expect(result.extractErrorMessage())
+          .toBe(input.message)
+        expect(transactionOutcomes)
+          .toEqual(['rollback'])
+        expect(refreshTokenRows)
+          .toHaveLength(1)
+        expect(accessTokenRows)
+          .toStrictEqual([
+            previousAccessTokenRow,
+            anotherSessionAccessTokenRow,
+          ])
+      })
+    })
+
     describe('should reject the transaction when saving the next pair fails, so the spend rolls back', () => {
       const cases = [
         {
