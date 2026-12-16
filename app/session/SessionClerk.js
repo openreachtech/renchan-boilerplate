@@ -356,7 +356,8 @@ export default class SessionClerk {
   }
 
   /**
-   * Rotate a session: spend the presented refresh token and issue the next pair in the same series.
+   * Rotate a session: spend the presented refresh token, retire the access tokens the session holds,
+   * and issue the next pair in the same series.
    * Never throws — the outcome is always a `SavingSessionResult`. Pass a `transaction` to join an
    * outer one (the caller then decides rollback via `result.hasError()`); omit it to self-resolve.
    *
@@ -392,6 +393,11 @@ export default class SessionClerk {
           error: RotationConflictError.create(),
         })
       }
+
+      await this.deleteAllAccessTokens({
+        sessionKey: refreshTokenEntity.sessionKey,
+        transaction,
+      })
 
       const credentialPair = await this.saveTokenPair({
         userId: refreshTokenEntity.extractUserId(),

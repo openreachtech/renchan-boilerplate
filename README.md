@@ -188,7 +188,7 @@ The single window onto a session's data — every read and write across the tabl
 | `.create()` | Build a clerk over the access-token and refresh-token models it is given |
 | `#saveSession()` | Start a session, and return its first token pair |
 | `#findRefreshToken()` | Find the row a presented refresh token belongs to |
-| `#rotateSession()` | Spend the presented refresh token and issue the next pair in the same series |
+| `#rotateSession()` | Spend the presented refresh token, retire the access tokens of the session and issue the next pair in the same series |
 | `#revokeSession()` | Revoke a whole series, and report how much it removed |
 
 The models are injected rather than imported, so both audiences share one implementation.
