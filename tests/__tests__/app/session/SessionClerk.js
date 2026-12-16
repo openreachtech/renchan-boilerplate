@@ -95,12 +95,13 @@ function createAccessTokenModelDouble ({
 }
 
 /**
- * Build a clerk over two in-memory tables holding one live refresh token.
+ * Build a clerk over two in-memory tables holding one live refresh token,
+ * an access token it issued before, and an access token of another session.
  *
  * @param {{
  *   sessionKey: string
  * }} params
- * @returns {*} - The clerk, the tables and the live row.
+ * @returns {*} - The clerk, the tables and their seeded rows.
  */
 function setUpSession ({
   sessionKey,
@@ -114,8 +115,23 @@ function setUpSession ({
     extractUserId: () => 101,
   }
 
+  const previousAccessTokenRow = {
+    userId: 101,
+    sessionKey,
+    accessToken: `previous-access-token-of-${sessionKey}`,
+  }
+
+  const anotherSessionAccessTokenRow = {
+    userId: 101,
+    sessionKey: 'another-session-key',
+    accessToken: 'access-token-of-another-session-key',
+  }
+
   const refreshTokenRows = [liveRow]
-  const accessTokenRows = []
+  const accessTokenRows = [
+    previousAccessTokenRow,
+    anotherSessionAccessTokenRow,
+  ]
 
   const sessionClerk = SessionClerk.create({
     AccessTokenModel: createAccessTokenModelDouble({
@@ -135,6 +151,8 @@ function setUpSession ({
     refreshTokenRows,
     accessTokenRows,
     liveRow,
+    previousAccessTokenRow,
+    anotherSessionAccessTokenRow,
   }
 }
 
@@ -147,21 +165,46 @@ describe('SessionClerk', () => {
             sessionKey: 'session-key-01',
             now: new Date('2026-12-09T01:00:00.000Z'),
           },
+          expected: {
+            accessTokenRows: [
+              {
+                sessionKey: 'another-session-key',
+                accessToken: 'access-token-of-another-session-key',
+              },
+              {
+                sessionKey: 'session-key-01',
+                accessToken: 'access-token-of-session-key-01',
+              },
+            ],
+          },
         },
         {
           input: {
             sessionKey: 'session-key-02',
             now: new Date('2026-12-09T02:00:00.000Z'),
           },
+          expected: {
+            accessTokenRows: [
+              {
+                sessionKey: 'another-session-key',
+                accessToken: 'access-token-of-another-session-key',
+              },
+              {
+                sessionKey: 'session-key-02',
+                accessToken: 'access-token-of-session-key-02',
+              },
+            ],
+          },
         },
       ]
 
-      test.each(cases)('sessionKey: $input.sessionKey', async ({ input }) => {
+      test.each(cases)('sessionKey: $input.sessionKey', async ({ input, expected }) => {
         const {
           sessionClerk,
           refreshTokenRows,
           accessTokenRows,
           liveRow,
+          anotherSessionAccessTokenRow,
         } = setUpSession(input)
 
         const result = await sessionClerk.rotateSession({
@@ -178,7 +221,11 @@ describe('SessionClerk', () => {
         expect(refreshTokenRows)
           .toHaveLength(2)
         expect(accessTokenRows)
-          .toHaveLength(1)
+          .toMatchObject(expected.accessTokenRows)
+        expect(accessTokenRows[0])
+          .toBe(anotherSessionAccessTokenRow)
+        expect(accessTokenRows[1])
+          .toBe(result.credentialPair.accessTokenEntity)
       })
     })
 
@@ -206,6 +253,7 @@ describe('SessionClerk', () => {
           refreshTokenRows,
           accessTokenRows,
           liveRow,
+          anotherSessionAccessTokenRow,
         } = setUpSession(input)
 
         const readEntity = {
@@ -231,7 +279,9 @@ describe('SessionClerk', () => {
         expect(refreshTokenRows)
           .toHaveLength(1)
         expect(accessTokenRows)
-          .toHaveLength(0)
+          .toStrictEqual([
+            anotherSessionAccessTokenRow,
+          ])
       })
     })
 
@@ -259,6 +309,8 @@ describe('SessionClerk', () => {
           refreshTokenRows,
           accessTokenRows,
           liveRow,
+          previousAccessTokenRow,
+          anotherSessionAccessTokenRow,
         } = setUpSession(input)
 
         const readEntity = {
@@ -281,7 +333,10 @@ describe('SessionClerk', () => {
         expect(refreshTokenRows)
           .toHaveLength(1)
         expect(accessTokenRows)
-          .toHaveLength(0)
+          .toStrictEqual([
+            previousAccessTokenRow,
+            anotherSessionAccessTokenRow,
+          ])
       })
     })
 
@@ -309,6 +364,8 @@ describe('SessionClerk', () => {
           refreshTokenRows,
           accessTokenRows,
           liveRow,
+          previousAccessTokenRow,
+          anotherSessionAccessTokenRow,
         } = setUpSession(input)
 
         sessionClerk.RefreshTokenModel.update = async () => {
@@ -331,7 +388,83 @@ describe('SessionClerk', () => {
         expect(refreshTokenRows[0].usedAt)
           .toBeNull()
         expect(accessTokenRows)
-          .toHaveLength(0)
+          .toStrictEqual([
+            previousAccessTokenRow,
+            anotherSessionAccessTokenRow,
+          ])
+      })
+    })
+
+    describe('should reject the transaction when retiring the access tokens fails, so the spend rolls back', () => {
+      const cases = [
+        {
+          input: {
+            sessionKey: 'session-key-51',
+            message: 'access-token-destroy-failure-01',
+            now: new Date('2026-12-09T01:00:00.000Z'),
+          },
+        },
+        {
+          input: {
+            sessionKey: 'session-key-52',
+            message: 'access-token-destroy-failure-02',
+            now: new Date('2026-12-09T02:00:00.000Z'),
+          },
+        },
+      ]
+
+      test.each(cases)('message: $input.message', async ({ input }) => {
+        const {
+          sessionClerk,
+          refreshTokenRows,
+          accessTokenRows,
+          liveRow,
+          previousAccessTokenRow,
+          anotherSessionAccessTokenRow,
+        } = setUpSession(input)
+
+        const transactionOutcomes = []
+
+        sessionClerk.AccessTokenModel.beginTransaction = async transactionCallback => {
+          try {
+            const value = await transactionCallback({})
+
+            transactionOutcomes.push('commit')
+
+            return value
+          } catch (error) {
+            transactionOutcomes.push('rollback')
+
+            throw error
+          }
+        }
+
+        sessionClerk.AccessTokenModel.destroy = async () => {
+          throw new Error(input.message)
+        }
+
+        const result = await sessionClerk.rotateSession({
+          refreshTokenEntity: {
+            ...liveRow,
+          },
+          now: input.now,
+        })
+
+        expect(result.hasError())
+          .toBe(true)
+        expect(result.hasRotationConflict())
+          .toBe(false)
+        expect(result.extractErrorMessage())
+          .toBe(input.message)
+        expect(transactionOutcomes)
+          .toEqual(['rollback'])
+        expect(refreshTokenRows)
+          .toHaveLength(1)
+        expect(accessTokenRows)
+          .toStrictEqual([
+            previousAccessTokenRow,
+            anotherSessionAccessTokenRow,
+          ])
       })
     })
 
@@ -341,6 +474,7 @@ describe('SessionClerk', () => {
           input: {
             sessionKey: 'session-key-41',
             message: 'refresh-token-save-failure-01',
+            transactionId: 'transaction-41',
             now: new Date('2026-12-09T01:00:00.000Z'),
           },
         },
@@ -348,6 +482,7 @@ describe('SessionClerk', () => {
           input: {
             sessionKey: 'session-key-42',
             message: 'refresh-token-save-failure-02',
+            transactionId: 'transaction-42',
             now: new Date('2026-12-09T02:00:00.000Z'),
           },
         },
@@ -360,10 +495,15 @@ describe('SessionClerk', () => {
         } = setUpSession(input)
 
         const transactionOutcomes = []
+        const transaction = {
+          transactionId: input.transactionId,
+        }
+
+        const destroySpy = jest.spyOn(sessionClerk.AccessTokenModel, 'destroy')
 
         sessionClerk.AccessTokenModel.beginTransaction = async transactionCallback => {
           try {
-            const value = await transactionCallback({})
+            const value = await transactionCallback(transaction)
 
             transactionOutcomes.push('commit')
 
@@ -396,6 +536,13 @@ describe('SessionClerk', () => {
           .toBe(input.message)
         expect(transactionOutcomes)
           .toEqual(['rollback'])
+        expect(destroySpy)
+          .toHaveBeenCalledWith({
+            where: {
+              sessionKey: input.sessionKey,
+            },
+            transaction,
+          })
       })
     })
   })
