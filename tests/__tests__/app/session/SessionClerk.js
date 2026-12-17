@@ -545,5 +545,157 @@ describe('SessionClerk', () => {
           })
       })
     })
+
+    describe('should reject the transaction when saving the next pair rejects with a value that is not an Error', () => {
+      const cases = [
+        {
+          input: {
+            sessionKey: 'session-key-61',
+            reason: 'refresh-token-save-rejection-01',
+            now: new Date('2026-12-09T01:00:00.000Z'),
+          },
+          expected: 'refresh-token-save-rejection-01',
+        },
+        {
+          input: {
+            sessionKey: 'session-key-62',
+            reason: undefined,
+            now: new Date('2026-12-09T02:00:00.000Z'),
+          },
+          expected: 'undefined',
+        },
+        {
+          input: {
+            sessionKey: 'session-key-63',
+            reason: null,
+            now: new Date('2026-12-09T03:00:00.000Z'),
+          },
+          expected: 'null',
+        },
+        {
+          input: {
+            sessionKey: 'session-key-64',
+            reason: Object.create(null),
+            now: new Date('2026-12-09T04:00:00.000Z'),
+          },
+          expected: 'Rejected with a value that cannot be converted to a string',
+        },
+      ]
+
+      test.each(cases)('sessionKey: $input.sessionKey', async ({
+        input,
+        expected,
+      }) => {
+        const {
+          sessionClerk,
+          liveRow,
+        } = setUpSession(input)
+
+        const transactionOutcomes = []
+
+        sessionClerk.AccessTokenModel.beginTransaction = async transactionCallback => {
+          try {
+            const value = await transactionCallback({})
+
+            transactionOutcomes.push('commit')
+
+            return value
+          } catch (error) {
+            transactionOutcomes.push('rollback')
+
+            throw error
+          }
+        }
+
+        sessionClerk.RefreshTokenModel.buildWithGeneratedAttributes = () => ({
+          save: () => Promise.reject(input.reason),
+        })
+
+        const result = await sessionClerk.rotateSession({
+          refreshTokenEntity: {
+            ...liveRow,
+          },
+          now: input.now,
+        })
+
+        expect(result.hasError())
+          .toBe(true)
+        expect(result.extractErrorMessage())
+          .toBe(expected)
+        expect(result.error.cause)
+          .toBe(input.reason)
+        expect(transactionOutcomes)
+          .toEqual(['rollback'])
+      })
+    })
+  })
+})
+
+describe('SessionClerk', () => {
+  describe('.normalizeCaughtValue()', () => {
+    describe('should return a caught Error as it is', () => {
+      const cases = [
+        {
+          input: {
+            caughtValue: new Error('caught-error-01'),
+          },
+        },
+        {
+          input: {
+            caughtValue: new TypeError('caught-error-02'),
+          },
+        },
+      ]
+
+      test.each(cases)('caughtValue: $input.caughtValue.message', ({ input }) => {
+        const received = SessionClerk.normalizeCaughtValue(input)
+
+        expect(received)
+          .toBe(input.caughtValue)
+      })
+    })
+
+    describe('should wrap a caught value that is not an Error in an Error that keeps it as its cause', () => {
+      const cases = [
+        {
+          input: {
+            caughtValue: 'caught-string-01',
+          },
+          expected: 'caught-string-01',
+        },
+        {
+          input: {
+            caughtValue: undefined,
+          },
+          expected: 'undefined',
+        },
+        {
+          input: {
+            caughtValue: null,
+          },
+          expected: 'null',
+        },
+        {
+          input: {
+            caughtValue: Object.create(null),
+          },
+          expected: 'Rejected with a value that cannot be converted to a string',
+        },
+      ]
+
+      test.each(cases)('expected: $expected', ({
+        input,
+        expected,
+      }) => {
+        const received = SessionClerk.normalizeCaughtValue(input)
+
+        expect(received)
+          .toBeInstanceOf(Error)
+        expect(received)
+          .toHaveProperty('message', expected)
+        expect(received.cause)
+          .toBe(input.caughtValue)
+      })
+    })
   })
 })

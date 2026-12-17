@@ -127,6 +127,46 @@ export default class SessionClerk {
   }
 
   /**
+   * Turn a caught value into an Error, so a rejection with any value reports a failure.
+   *
+   * @param {{
+   *   caughtValue: *
+   * }} params
+   * @returns {Error} - The caught Error, or an Error whose cause is the caught value.
+   */
+  static normalizeCaughtValue ({
+    caughtValue,
+  }) {
+    if (caughtValue instanceof Error) {
+      return caughtValue
+    }
+
+    return new Error(this.describeCaughtValue({
+      caughtValue,
+    }), {
+      cause: caughtValue,
+    })
+  }
+
+  /**
+   * Describe a caught value that is not an Error.
+   *
+   * @param {{
+   *   caughtValue: *
+   * }} params
+   * @returns {string} - The value as a string, or a fixed text when it has none.
+   */
+  static describeCaughtValue ({
+    caughtValue,
+  }) {
+    try {
+      return String(caughtValue)
+    } catch {
+      return 'Rejected with a value that cannot be converted to a string'
+    }
+  }
+
+  /**
    * get: Class itself — reach own statics through the instance.
    *
    * @returns {typeof SessionClerk} - The class.
@@ -176,7 +216,9 @@ export default class SessionClerk {
       })
     } catch (error) {
       return this.Ctor.createSavingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
@@ -214,7 +256,9 @@ export default class SessionClerk {
         })
     } catch (error) {
       return this.Ctor.createSavingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
@@ -411,7 +455,9 @@ export default class SessionClerk {
       })
     } catch (error) {
       return this.Ctor.createSavingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
@@ -446,7 +492,9 @@ export default class SessionClerk {
         })
     } catch (error) {
       return this.Ctor.createSavingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
@@ -530,7 +578,9 @@ export default class SessionClerk {
       })
     } catch (error) {
       return this.Ctor.createRevokingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
@@ -565,7 +615,9 @@ export default class SessionClerk {
         })
     } catch (error) {
       return this.Ctor.createRevokingSessionResult({
-        error,
+        error: this.Ctor.normalizeCaughtValue({
+          caughtValue: error,
+        }),
       })
     }
   }
